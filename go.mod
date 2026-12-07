@@ -1,6 +1,6 @@
 module github.com/guided-traffic/coraza-operator
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/corazawaf/coraza/v3 v3.8.1
