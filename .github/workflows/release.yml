@@ -665,6 +665,40 @@ jobs:
 
             > Coverage is calculated from unit and envtest tests (everything except test/e2e).
 
+  # PR-time check of the npm dependency set the semantic-release job installs.
+  # That job runs only on pushes to main, after a Renovate bump has merged, so
+  # without this an incompatible plugin/preset/writer set first shows up as a
+  # failed or empty release (v0.1.17 shipped with empty notes).
+  release-tooling:
+    name: Release Tooling
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Node binaries from 26 on link libatomic.so.1, which the runner image
+      # does not ship; without it node exits 127 and setup-node fails.
+      - name: Install the shared libraries Node needs
+        run: sudo apt-get update && sudo apt-get install -y libatomic1
+
+      # The one Node pin, shared with the semantic-release job and moved by
+      # Renovate's nvm manager.
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
+        run: npm audit signatures
+
+      - name: Verify release tooling renders release notes
+        run: node hack/verify-release-tooling.mjs
+
   semantic-release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
@@ -678,6 +712,7 @@ jobs:
       - unit-tests
       - e2e-tests
       - coverage-report
+      - release-tooling
     name: Semantic Release
     runs-on: self-hosted
     permissions:
@@ -719,13 +754,18 @@ jobs:
             echo "Coverage badge not found, keeping the committed file"
           fi
 
+      - name: Install the shared libraries Node needs
+        run: sudo apt-get update && sudo apt-get install -y libatomic1
+
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "lts/*"
+          node-version-file: .nvmrc
 
+      # npm ci installs exactly package-lock.json; npm install re-resolved the
+      # tree on every run, so a release could change without any commit.
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures

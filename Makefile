@@ -177,6 +177,14 @@ cyclo: gocyclo ## Fail if any function exceeds the cyclomatic complexity thresho
 cyclo-report: gocyclo ## Show the 20 most complex functions.
 	@"$(GOCYCLO)" -top 20 -ignore '$(CYCLO_IGNORE)' .
 
+##@ Release
+
+.PHONY: test-release-tooling
+test-release-tooling: ## Verify the semantic-release dependency set renders release notes (needs node+npm, no cluster).
+	@echo "Checking the semantic-release dependency set renders release notes..."
+	npm ci --no-audit --no-fund
+	node hack/verify-release-tooling.mjs
+
 ##@ Code Generation
 
 HELM_CHART_DIR ?= charts/coraza-operator
